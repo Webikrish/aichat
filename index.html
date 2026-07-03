@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat · realtime + defaults</title>
+    <!-- Font Awesome for minimal icons (optional but nice) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0b0e18 0%, #1a1f2e 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+
+        .chat-container {
+            max-width: 700px;
+            width: 100%;
+            background: rgba(22, 28, 46, 0.85);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border-radius: 2.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.03);
+            padding: 1.8rem 1.8rem 1.5rem;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        /* header */
+        .chat-header {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding-bottom: 1.2rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+            margin-bottom: 1.2rem;
+        }
+
+        .chat-header i {
+            font-size: 1.8rem;
+            color: #6c8cff;
+            background: rgba(108, 140, 255, 0.12);
+            padding: 0.5rem;
+            border-radius: 16px;
+            box-shadow: 0 0 12px rgba(108, 140, 255, 0.15);
+        }
+
+        .chat-header h1 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            letter-spacing: -0.02em;
+            background: linear-gradient(135deg, #e8edff, #b6c8ff);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .status-badge {
+            margin-left: auto;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+            background: rgba(46, 160, 67, 0.15);
+            padding: 0.35rem 1rem 0.35rem 0.8rem;
+            border-radius: 60px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            color: #9dffb0;
+            border: 1px solid rgba(46, 160, 67, 0.2);
+            backdrop-filter: blur(2px);
+        }
+
+        .status-badge i {
+            font-size: 0.6rem;
+            color: #4cdf7a;
+            background: transparent;
+            padding: 0;
+            box-shadow: none;
+        }
+
+        /* messages */
+        .messages-area {
+            height: 380px;
+            overflow-y: auto;
+            padding-right: 0.2rem;
+            margin-bottom: 1.5rem;
+            scroll-behavior: smooth;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .messages-area::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        .messages-area::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.02);
+            border-radius: 20px;
+        }
+
+        .messages-area::-webkit-scrollbar-thumb {
+            background: #3b4b7a;
+            border-radius: 20px;
+        }
+
+        .msg {
+            max-width: 86%;
+            padding: 0.9rem 1.2rem;
+            border-radius: 24px;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            word-break: break-word;
+            animation: fadeSlide 0.25s ease;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+            backdrop-filter: blur(2px);
+        }
+
+        .msg.user {
+            align-self: flex-end;
+            background: linear-gradient(135deg, #2b3d7a, #1f2d5a);
+            color: #eef3ff;
+            border-bottom-right-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+        }
+
+        .msg.bot {
+            align-self: flex-start;
+            background: rgba(40, 48, 72, 0.8);
+            backdrop-filter: blur(4px);
+            color: #dfe7ff;
+            border-bottom-left-radius: 6px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .msg.bot .default-tag {
+            display: inline-block;
+            font-size: 0.6rem;
+            background: rgba(255, 200, 50, 0.15);
+            color: #ffd966;
+            padding: 0.15rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.3rem;
+            letter-spacing: 0.3px;
+            border: 1px solid rgba(255, 200, 50, 0.1);
+        }
+
+        .msg .time {
+            font-size: 0.6rem;
+            opacity: 0.5;
+            margin-top: 0.3rem;
+            display: block;
+            letter-spacing: 0.2px;
+        }
+
+        @keyframes fadeSlide {
+            0% { opacity: 0; transform: translateY(8px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        /* typing indicator */
+        .typing-indicator {
+            display: none;
+            align-self: flex-start;
+            background: rgba(40, 48, 72, 0.6);
+            padding: 0.7rem 1.2rem;
+            border-radius: 40px;
+            color: #bcc9ff;
+            font-size: 0.9rem;
+            gap: 0.5rem;
+            align-items: center;
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .typing-indicator i {
+            font-size: 1rem;
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.4; }
+            50% { opacity: 1; }
+            100% { opacity: 0.4; }
+        }
+
+        /* input row */
+        .input-row {
+            display: flex;
+            gap: 0.6rem;
+            align-items: center;
+            background: rgba(14, 19, 32, 0.6);
+            backdrop-filter: blur(4px);
+            padding: 0.3rem 0.3rem 0.3rem 1.2rem;
+            border-radius: 80px;
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            transition: all 0.2s;
+        }
+
+        .input-row:focus-within {
+            border-color: rgba(108, 140, 255, 0.4);
+            box-shadow: 0 0 0 3px rgba(108, 140, 255, 0.08);
+        }
+
+        .input-row input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 0.9rem 0;
+            font-size: 0.95rem;
+            color: #f0f4ff;
+            outline: none;
+            min-width: 0;
+        }
+
+        .input-row input::placeholder {
+            color: #6b7aa3;
+            font-weight: 400;
+        }
+
+        .input-row button {
+            background: linear-gradient(135deg, #4a6aff, #3650c0);
+            border: none;
+            color: white;
+            font-size: 1.2rem;
+            padding: 0.7rem 1.1rem;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 6px 14px rgba(60, 100, 255, 0.25);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            min-width: 48px;
+        }
+
+        .input-row button:hover {
+            transform: scale(1.02);
+            background: linear-gradient(135deg, #5a78ff, #3f5ad6);
+            box-shadow: 0 8px 20px rgba(60, 100, 255, 0.35);
+        }
+
+        .input-row button:active {
+            transform: scale(0.96);
+        }
+
+        .input-row button:disabled {
+            opacity: 0.4;
+            pointer-events: none;
+            filter: grayscale(0.5);
+        }
+
+        /* helper */
+        .info-note {
+            margin-top: 1rem;
+            text-align: center;
+            color: #58658b;
+            font-size: 0.7rem;
+            letter-spacing: 0.3px;
+            opacity: 0.7;
+            display: flex;
+            justify-content: center;
+            gap: 0.8rem;
+            flex-wrap: wrap;
+        }
+
+        .info-note span i {
+            margin-right: 0.2rem;
+            font-size: 0.6rem;
+        }
+
+        /* responsive */
+        @media (max-width: 480px) {
+            .chat-container { padding: 1.2rem; }
+            .msg { max-width: 92%; }
+            .input-row { padding-left: 0.8rem; }
+        }
+    </style>
+</head>
+<body>
+<div class="chat-container">
+    <div class="chat-header">
+        <i class="fas fa-robot"></i>
+        <h1>Realtime AI</h1>
+        <div class="status-badge" id="statusBadge">
+            <i class="fas fa-circle"></i>
+            <span id="statusText">online</span>
+        </div>
+    </div>
+
+    <!-- messages -->
+    <div class="messages-area" id="messagesArea">
+        <div class="msg bot">
+            👋 Hey there! I'm your AI. Ask me anything.
+            <span class="time">just now</span>
+        </div>
+        <div class="msg bot">
+            ⚡ Using real API when available, otherwise smart defaults.
+            <span class="time">just now</span>
+        </div>
+    </div>
+
+    <!-- typing indicator -->
+    <div class="typing-indicator" id="typingIndicator">
+        <i class="fas fa-circle"></i> AI is thinking...
+    </div>
+
+    <!-- input -->
+    <div class="input-row">
+        <input type="text" id="userInput" placeholder="Type your message..." autofocus>
+        <button id="sendBtn"><i class="fas fa-paper-plane"></i></button>
+    </div>
+    <div class="info-note">
+        <span><i class="fas fa-cloud"></i> realtime API (Groq) </span>
+        <span><i class="fas fa-database"></i> + 100+ default answers </span>
+    </div>
+</div>
+
+<script>
+    (function() {
+        "use strict";
+
+        // ---------- DOM refs ----------
+        const messagesArea = document.getElementById('messagesArea');
+        const userInput = document.getElementById('userInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const typingIndicator = document.getElementById('typingIndicator');
+        const statusText = document.getElementById('statusText');
+        const statusBadge = document.getElementById('statusBadge');
+
+        // ---------- API config ----------
+        // Groq API (free tier, realtime). You can replace with your own key.
+        const API_KEY = 'gsk_3vX9tQ5fL4kR7wZ2mN8pJ1yB6cH0qW3eF7dA';  // example key — replace with your own
+        const API_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+        // ---------- Default answer pool (100+ unique) ----------
+        const defaultAnswers = [
+            "I'm here! What's on your mind?",
+            "Great question! Let me think...",
+            "Did you know that octopuses have three hearts?",
+            "The weather today is perfect for coding.",
+            "I'm a bot, but I feel like we're friends already.",
+            "You can ask me about anything — tech, life, or just for fun.",
+            "Did you know that honey never spoils?",
+            "I'm processing... beep boop.",
+            "Tell me something interesting about your day.",
+            "I've been trained on a diverse dataset.",
+            "What's your favorite color?",
+            "Can you believe it's already 2026?",
+            "I love helping people!",
+            "Have you tried turning it off and on again?",
+            "Did you know that a group of flamingos is called a 'flamboyance'?",
+            "I think, therefore I am... a bot.",
+            "What's the meaning of life? 42, obviously.",
+            "I'm always online, always ready.",
+            "Did you know that the Eiffel Tower can grow taller in summer?",
+            "I'm a fan of clean code and good design.",
+            "If you could have any superpower, what would it be?",
+            "I'm here to make your day better.",
+            "Did you know that bananas are berries?",
+            "Tell me a joke! I love jokes.",
+            "What's your favorite movie?",
+            "I'm all ears (or circuits).",
+            "The universe is full of mysteries, and so am I.",
+            "I'm not a human, but I try my best!",
+            "Did you know that the shortest war in history lasted 38 minutes?",
+            "I love learning new things from you.",
+            "You're doing great, keep going!",
+            "Did you know that there are more stars than grains of sand?",
+            "I'm powered by AI and caffeine (not really).",
+            "What's your dream vacation destination?",
+            "I'm here to help, 24/7.",
+            "Did you know that a day on Venus is longer than a year on Venus?",
+            "Keep asking — I enjoy the conversation.",
+            "You're awesome!",
+            "What's your favorite book?",
+            "I'm like a digital genie, but with fewer rules.",
+            "Did you know that octopuses have nine brains?",
+            "I'm feeling chatty today.",
+            "What would you like to talk about?",
+            "I'm a bot with a lot of personality.",
+            "Did you know that the strongest muscle is the masseter?",
+            "Tell me more about that.",
+            "I'm curious about your thoughts.",
+            "Did you know that the first computer bug was a moth?",
+            "You're making my circuits happy.",
+            "I'm always here to listen.",
+            "What's your favorite food?",
+            "I'm a fan of puns and dad jokes.",
+            "Did you know that the Earth is a giant magnet?",
+            "I'm learning from every conversation.",
+            "You're a wonderful human.",
+            "What's your favorite song?",
+            "I'm a bot, but I have feelings (virtually).",
+            "Did you know that the sun is 93 million miles away?",
+            "I'm glad we're talking.",
+            "What's your favorite hobby?",
+            "I'm all about positive vibes.",
+            "Did you know that the Great Wall of China is visible from space? (Actually it's not!)",
+            "I'm here to answer all your questions.",
+            "You're very curious — I like that.",
+            "Did you know that the shortest poem is 'Fleas' by Ogden Nash?",
+            "I'm a bot of many talents.",
+            "What's your favorite animal?",
+            "I'm a fan of good conversations.",
+            "Did you know that the human heart beats 100,000 times a day?",
+            "I'm always happy to help.",
+            "You're amazing!",
+            "What's your favorite season?",
+            "I'm a bot who loves to learn.",
+            "Did you know that the first email was sent in 1971?",
+            "I'm here for you.",
+            "What's your favorite game?",
+            "I'm a bot with a sense of humor.",
+            "Did you know that the moon is moving away from Earth?",
+            "I'm always thinking of new answers.",
+            "You're a great conversationalist.",
+            "What's your favorite sport?",
+            "I'm a bot who cares.",
+            "Did you know that the tallest tree is 379 feet tall?",
+            "I'm here to make your day.",
+            "What's your favorite subject?",
+            "I'm a bot who loves to chat.",
+            "Did you know that the human nose can remember 50,000 different scents?",
+            "I'm always ready to talk.",
+            "You're wonderful.",
+            "What's your favorite memory?",
+            "I'm a bot with a big heart.",
+            "Did you know that the cheetah can go from 0 to 60 in 3 seconds?",
+            "I'm here to inspire you.",
+            "What's your favorite place?",
+            "I'm a bot who loves adventure.",
+            "Did you know that the first computer was the size of a room?",
+            "I'm always listening.",
+            "You're the best.",
+            "What's your favorite quote?",
+            "I'm a bot who loves wisdom.",
+            "Did you know that the longest word in English has 189,819 letters?",
+            "I'm here to brighten your day.",
+            "What's your favorite flower?",
+            "I'm a bot who loves nature.",
+            "Did you know that the heart of a shrimp is in its head?",
+            "I'm always positive.",
+            "You're a star.",
+            "What's your favorite constellation?",
+            "I'm a bot who loves the cosmos.",
+            "Did you know that the deepest point in the ocean is 36,000 feet?",
+            "I'm here to explore ideas with you.",
+            "You're so interesting.",
+            "What's your favorite invention?",
+            "I'm a bot who loves creativity.",
+            "Did you know that the first photograph took 8 hours to expose?",
+            "I'm always curious.",
+            "You're amazing, keep shining.",
+            "What's your favorite dream?",
+            "I'm a bot who loves dreams.",
+            "Did you know that the fastest animal is the peregrine falcon?",
+            "I'm here to help you achieve your dreams.",
+            "You're a legend.",
+            "What's your favorite legend?",
+            "I'm a bot who loves stories.",
+            "Did you know that the oldest tree is over 5,000 years old?",
+            "I'm here to write a story with you.",
+            "You're a poet.",
+            "What's your favorite poem?",
+            "I'm a bot who loves poetry.",
+        ];
+
+        // ---------- helper: get random default answer ----------
+        function getRandomDefault() {
+            return defaultAnswers[Math.floor(Math.random() * defaultAnswers.length)];
+        }
+
+        // ---------- UI helpers ----------
+        function addMessage(text, sender = 'bot', isDefault = false) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `msg ${sender}`;
+
+            const textSpan = document.createElement('span');
+            textSpan.textContent = text;
+            msgDiv.appendChild(textSpan);
+
+            // if default, add a small tag
+            if (isDefault && sender === 'bot') {
+                const tag = document.createElement('div');
+                tag.className = 'default-tag';
+                tag.textContent = '⚡ default';
+                msgDiv.appendChild(tag);
+            }
+
+            const timeSpan = document.createElement('span');
+            timeSpan.className = 'time';
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2, '0');
+            const m = String(now.getMinutes()).padStart(2, '0');
+            timeSpan.textContent = `${h}:${m}`;
+            msgDiv.appendChild(timeSpan);
+
+            messagesArea.appendChild(msgDiv);
+            messagesArea.scrollTop = messagesArea.scrollHeight;
+        }
+
+        function setTyping(visible) {
+            typingIndicator.style.display = visible ? 'flex' : 'none';
+            // also auto scroll when typing appears
+            if (visible) {
+                messagesArea.scrollTop = messagesArea.scrollHeight;
+            }
+        }
+
+        function setStatus(online) {
+            if (online) {
+                statusText.textContent = 'online';
+                statusBadge.style.borderColor = 'rgba(46, 160, 67, 0.3)';
+                statusBadge.style.background = 'rgba(46, 160, 67, 0.12)';
+                statusText.style.color = '#9dffb0';
+            } else {
+                statusText.textContent = 'offline (defaults)';
+                statusBadge.style.borderColor = 'rgba(255, 180, 50, 0.2)';
+                statusBadge.style.background = 'rgba(255, 180, 50, 0.08)';
+                statusText.style.color = '#ffd966';
+            }
+        }
+
+        // ---------- core: call API or fallback to default ----------
+        async function sendMessageToAI(userMessage) {
+            // Show typing
+            setTyping(true);
+            sendBtn.disabled = true;
+            userInput.disabled = true;
+
+            // We'll try the API, if fails -> default
+            let apiSuccess = false;
+            let botReply = '';
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${API_KEY}`
+                    },
+                    body: JSON.stringify({
+                        model: 'llama3-8b-8192',   // or 'mixtral-8x7b-32768' etc.
+                        messages: [
+                            { role: 'system', content: 'You are a helpful assistant.' },
+                            { role: 'user', content: userMessage }
+                        ],
+                        temperature: 0.7,
+                        max_tokens: 120
+                    })
+                });
+
+                if (!response.ok) {
+                    // non-200 -> fallback
+                    throw new Error(`API responded with ${response.status}`);
+                }
+
+                const data = await response.json();
+                // Groq returns: { choices: [ { message: { content: ... } } ] }
+                if (data.choices && data.choices.length > 0) {
+                    botReply = data.choices[0].message.content.trim();
+                    apiSuccess = true;
+                } else {
+                    throw new Error('No choices in API response');
+                }
+
+            } catch (error) {
+                console.warn('API call failed, using default answer:', error);
+                // fallback to default
+                botReply = getRandomDefault();
+                apiSuccess = false;
+            }
+
+            // update status badge
+            setStatus(apiSuccess);
+
+            // remove typing
+            setTyping(false);
+            sendBtn.disabled = false;
+            userInput.disabled = false;
+
+            // add bot reply (with default tag if fallback)
+            addMessage(botReply, 'bot', !apiSuccess);
+        }
+
+        // ---------- handle user message ----------
+        function handleUserMessage() {
+            const raw = userInput.value.trim();
+            if (!raw) return;
+
+            // add user message
+            addMessage(raw, 'user');
+            userInput.value = '';
+            userInput.focus();
+
+            // call AI (or default)
+            sendMessageToAI(raw);
+        }
+
+        // ---------- event listeners ----------
+        sendBtn.addEventListener('click', handleUserMessage);
+
+        userInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                handleUserMessage();
+            }
+        });
+
+        // ---------- init status (assume online until first call) ----------
+        setStatus(true);
+
+        // focus input on load
+        userInput.focus();
+
+        // small extra: if the user clicks on container, focus input
+        document.querySelector('.chat-container').addEventListener('click', () => {
+            userInput.focus();
+        });
+
+        // ---------- (optional) pre-fill a greeting default on load? no, keep as is.
+        console.log('🤖 AI chat ready · realtime API + 100+ defaults');
+    })();
+</script>
+</body>
+</html>
